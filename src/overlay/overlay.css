@@ -1,0 +1,14 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; user-select: none; }
+#frame { display: none; }
+body.edit #frame {
+  display: block; position: fixed; inset: 0; cursor: move;
+  box-shadow: inset 0 0 0 2px #e0141f;
+}
+#label {
+  position: absolute; left: 0; top: 0; padding: 2px 8px 3px; max-width: 80%;
+  background: #e0141f; color: #fff; font: 700 11px Montserrat, 'Segoe UI', sans-serif;
+}
+#grip {
+  position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, #e0141f 50%);
+}

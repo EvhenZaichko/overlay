@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apex Overlay</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:; img-src 'self' file:">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../overlay/widgets.css">
+<link rel="stylesheet" href="manager.css">
+</head>
+<body>
+<header>
+  <p id="brand"><svg viewBox="0 0 26 20" aria-hidden="true"><path d="M3 9h5l-3 11H0ZM12 5h5l-4 15H8ZM21 0h5l-5 20h-5Z"/></svg>APEX OVERLAY</p>
+  <nav id="tabs" aria-label="Pages"></nav>
+  <p id="status" role="status"></p>
+</header>
+<div id="body">
+  <aside>
+    <div id="overlays-side" class="side">
+      <div class="list-head"><h2 id="list-title"></h2><span id="count"></span></div>
+      <label id="filter"><input type="search" placeholder="Find an overlay" aria-label="Find an overlay" spellcheck="false"></label>
+      <div id="list"><p id="nothing" hidden>No overlay has that name.</p></div>
+    </div>
+    <div id="races-side" class="side" hidden>
+      <div class="list-head"><h2 id="races-title"></h2><span id="races-count"></span></div>
+      <div id="races"></div>
+      <div id="rating" hidden><svg id="rating-line" role="img" aria-label="Your iRating over your races"></svg><p class="hint" id="rating-note"></p></div>
+    </div>
+    <div id="laps-side" class="side" hidden>
+      <div class="list-head"><h2 id="laps-title"></h2><span id="laps-count"></span><button id="import" type="button" title="Add laps from files: telemetry of iRacing (.ibt), laps of Apex Overlay (.lap), or a lap exported from Garage 61 (.csv)">Import</button></div>
+      <div id="combo-row">
+        <select id="track-select" aria-label="Track"></select>
+        <select id="car-select" aria-label="Car"></select>
+        <div class="lap"><button id="sort-new" type="button" title="The newest first">Lap</button><button id="sort-fast" type="button" title="The fastest first">Time</button><span></span><span></span><span></span><b class="a">A</b><b class="b">B</b></div>
+      </div>
+      <div id="laps"></div>
+      <div id="gone" role="status" hidden><span id="gone-text"></span><button id="undo" type="button" class="quiet">Undo</button></div>
+      <div id="map-box" hidden><svg id="track" role="img" aria-label="Map of the track"></svg><p class="hint" id="map-note"></p></div>
+    </div>
+    <div id="dock">
+      <button id="record" type="button"></button>
+      <button id="demo" type="button"></button>
+      <button id="edit" type="button"></button>
+      <button id="hidden" type="button"></button>
+    </div>
+  </aside>
+  <main>
+    <p id="notice" hidden></p>
+    <section id="grid-page">
+      <div id="mine-side">
+        <div class="title"><div><h1>Your screen</h1><p>Everything where it sits while you race. Click an overlay to set it up.</p></div></div>
+        <div id="map"><div id="desk"></div><p id="empty" hidden>No overlay is on. Switch one on in the list.</p></div>
+        <div class="box">
+          <div class="title"><div><h2>Look of all overlays</h2></div><button id="theme-undo" type="button" class="quiet" hidden>Back to my look</button></div>
+          <div id="themes"></div>
+          <div class="pair">
+            <div class="opt"><label for="mine">Your color</label><span id="swatches"></span><input type="color" id="mine"><output id="mine-hex"></output></div>
+            <label class="opt"><span>Font</span><select id="font"></select></label>
+          </div>
+        </div>
+      </div>
+      <div id="all-side">
+        <div class="title"><div><h2>Not on your screen</h2><p>Switch one on to add it.</p></div></div>
+        <div id="grid"></div>
+      </div>
+    </section>
+    <section id="detail-page" hidden>
+      <div class="title">
+        <div><h1 id="title"></h1><p id="about"></p></div>
+        <button id="reset" type="button" class="quiet">Reset settings</button>
+        <label class="switch named"><span id="enabled-text"></span><input type="checkbox" id="enabled" aria-label="Show this overlay"><i></i></label>
+      </div>
+      <div id="stage" class="scene"><p id="stage-size"></p></div>
+      <div class="boxes" id="parts">
+        <div class="box"><div class="title"><div><h2>Readouts</h2><p>Drag to change the order. A car shows only those it has.</p></div></div><form id="readouts"></form></div>
+        <div class="box"><div class="title"><div><h2>Show</h2></div></div><form id="show"></form></div>
+        <div class="box"><div class="title"><div><h2>Layout</h2></div></div><form id="layout"></form></div>
+        <div class="box">
+          <div class="title"><div><h2>Look</h2></div>
+            <button id="look-all" type="button" class="quiet">Apply to all overlays</button>
+            <button id="look-default" type="button" class="quiet">Default look</button>
+          </div>
+          <form id="look"></form>
+        </div>
+      </div>
+    </section>
+    <section id="laps-page" hidden>
+      <div id="laps-none" hidden><h1>Telemetry</h1><p>No laps yet. Drive a whole lap in iRacing, from line to line, and it will be here: every one is saved by itself. Laps of somebody else come in with Import, on the left.</p></div>
+      <div id="compare">
+        <p id="compare-note" hidden></p>
+        <div id="compare-body">
+          <div class="box" id="times-box"><table id="times"></table><div id="conditions"></div></div>
+          <p id="story" role="status"></p>
+          <div class="box" id="charts" tabindex="0" role="group" aria-label="Graphs of both laps. Left and Right move the cursor, Up and Down zoom, Page Up and Page Down go from corner to corner, Escape shows the whole lap."></div>
+          <p class="hint" id="keys">Wheel or drag to zoom in, Shift and wheel to move along, double-click for the whole lap. Click the name of a graph to fold it up. "Only A" shows one lap by itself. "Use for live delta" next to a lap: the Delta Strip races against it on the track.</p>
+        </div>
+      </div>
+    </section>
+    <section id="races-page" hidden>
+      <div id="races-none" hidden><h1>Races</h1><p>No races yet. After every race you drive, what it was like is kept here: your laps, the places you won, the fuel, and the result of your class.</p></div>
+      <div id="race" hidden></div>
+    </section>
+    <section id="settings-page" hidden>
+      <div class="title"><div><h1>Settings</h1><p>The look of all overlays is on the Overlays page, next to your screen.</p></div></div>
+      <div class="boxes">
+        <div class="box">
+          <div class="title"><div><h2>In the sim</h2></div></div>
+          <label class="opt" id="monitor-row"><span>Main monitor</span><select id="monitor"></select></label>
+          <label class="opt"><span>Show overlays when out of the car</span><span class="switch"><input type="checkbox" id="outOfCar"><i></i></span></label>
+          <label class="opt"><span>Demo race cars</span><select id="demoCars"></select></label>
+        </div>
+        <div class="box">
+          <div class="title"><div><h2>Shortcuts</h2></div></div>
+          <div class="opt"><span>Move or lock overlays</span><kbd id="key-edit"></kbd></div>
+          <div class="opt"><span>Hide or show all overlays</span><kbd id="key-hide"></kbd></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<script type="module" src="manager.js"></script>
+</body>
+</html>
