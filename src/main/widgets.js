@@ -47,6 +47,11 @@ function sectorRows(count) {
   return { rows, columns: Math.ceil(count / rows) };
 }
 
+// How the license and the iRating of a driver are drawn; rows.js has the same names.
+const RATING_LOOK = select('ratingStyle', 'License and iRating look', [
+  ['plate', 'White plate'], ['dark', 'Dark plate'], ['outline', 'Outline'], ['plain', 'Digits only'], ['license', 'One plate in the license color'], ['text', 'Text only'],
+]);
+
 // `size` gets the settings and what the overlay has to fit: { sectors }, the number of them on this track.
 const TABLE = [
   range('rowHeight', 'Row height', 22, 36, 1, 'px'),
@@ -77,6 +82,7 @@ const WIDGETS = {
       toggle('showLic', 'License and SR'),
       toggle('showIR', 'iRating'),
       toggle('showDelta', 'iRating change forecast'),
+      RATING_LOOK,
       toggle('showGap', 'Gap to class leader'),
       toggle('showInterval', 'Interval to car ahead'),
       toggle('showGains', 'Time won or lost in each of the last 3 laps'),
@@ -86,7 +92,7 @@ const WIDGETS = {
       ...TABLE,
     ],
     defaults: {
-      enabled: true, rows: 12, otherRows: 3, updates: 'live', timeOfDay: '24', showDrivers: true, showPlaces: true, showTires: true, showPush: true, showBrand: true, brandStyle: 'mono', showLic: false, showIR: true, showDelta: true,
+      enabled: true, rows: 12, otherRows: 3, updates: 'live', timeOfDay: '24', showDrivers: true, showPlaces: true, showTires: true, showPush: true, showBrand: true, brandStyle: 'mono', showLic: false, showIR: true, showDelta: true, ratingStyle: 'plate',
       showGap: true, showInterval: false, showGains: true, showLast: false, showBest: true, animate: true, ...TABLE_DEFAULTS,
     },
     // 16 spare pixels: the space between up to five classes.
@@ -110,13 +116,14 @@ const WIDGETS = {
       toggle('showLic', 'License and SR'),
       toggle('showIR', 'iRating'),
       toggle('showDelta', 'iRating change forecast'),
+      RATING_LOOK,
       toggle('showHeader', 'Header'),
       toggle('showFooter', 'Footer'),
       toggle('animate', 'Animate position changes'),
       ...TABLE,
     ],
     defaults: {
-      enabled: true, ahead: 3, behind: 3, showPush: true, showBrand: true, brandStyle: 'mono', showLic: true, showIR: true, showDelta: true, showHeader: true, showFooter: true, animate: true, ...TABLE_DEFAULTS,
+      enabled: true, ahead: 3, behind: 3, showPush: true, showBrand: true, brandStyle: 'mono', showLic: true, showIR: true, showDelta: true, ratingStyle: 'plate', showHeader: true, showFooter: true, animate: true, ...TABLE_DEFAULTS,
     },
     size: (s) => ({
       w: 310 + driverWidth(s),
@@ -207,7 +214,7 @@ const WIDGETS = {
   fuel: {
     group: 'Race',
     title: 'Fuel Calculator',
-    about: 'Usage, stops to make and fuel to add, what to save, and the pit window',
+    about: 'Usage, stops to make and fuel to add, when to pit, what to save, and how long the fuel lasts',
     hz: 10, // the lap being driven counts up
     options: [
       range('average', 'Laps in average', 1, 15, 1),

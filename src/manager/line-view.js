@@ -38,7 +38,7 @@ export class LineView {
     this.out = el('output', 'b');
     this.fold = Object.assign(el('button', 'fold', ['Line', el('i', '', 'm')]), {
       type: 'button',
-      title: 'The way each lap went over the ground, for the part of the lap the graphs show. Turned so that the car goes from left to right.',
+      title: 'The way each lap went over the ground. The part of the lap the graphs show fills the picture, turned so that the car goes from left to right; before and after it the lines are fainter.',
     });
     this.node = svg('svg', { role: 'img', 'aria-label': 'The lines of both laps over the ground' });
     this.bar = el('span', 'scale', [el('i'), el('b')]);
@@ -139,11 +139,11 @@ export class LineView {
     const count = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
     const driven = this.ground ? `the ground ${count(this.ground.laps, 'this lap has', 'laps have')} covered` : '';
     const found = learnt ? count(learnt.laps, 'one lap', 'laps') : '';
-    text(this.made, this.road ? `Grey: the track as ${found} found it, about ${Math.round(this.road.width)} m wide${learnt.formed ? '' : ' · still finding its sides'}`
-      : driven ? `Grey: ${driven}${learnt ? ` · finding the sides of the track: ${found} so far` : ''}` : '');
+    text(this.made, this.road ? `Grey: the track as ${found} found it, ${this.road.sure ? 'about' : 'at least'} ${Math.round(this.road.width)} m wide${learnt.formed ? '' : ' · still finding its sides'}`
+      : driven ? `Grey: ${driven}${learnt && !learnt.formed ? ` · finding the sides of the track: ${found} so far` : ''}` : '');
     this.made.title = !this.road && !this.ground ? '' : [
       'The sim does not tell where the edges of a track are.',
-      this.road ? 'But laps keep what the car was on: where a wheel was on a kerb, or the car left the road, the side of the track is known. How wide the track is tell the places where both sides were found within a few metres; in between the sides are drawn straight on from one such place to the next, which is a guess. It is never narrower than what was driven.'
+      this.road ? `But laps keep what the car was on: where a wheel was on a kerb, or the car left the road, the side of the track is known. ${this.road.sure ? 'How wide the track is tell the places where both sides were found within a few metres.' : 'Nowhere were both sides found within a few metres of each other yet, so the track is drawn as wide as cars were seen to be apart on it: it may be wider.'} In between the sides are drawn on from one such place to the next, which is a guess. It is never narrower than what was driven.`
         : 'The grey is where the laps you have of this track went, whatever the car, each taken to be 1.8 m wide: the more laps there are and the more they differ, the more of the track it shows. Laps with incidents or through the pits do not count, so a line that leaves the grey left the track, or went where no other lap did.',
       !learnt ? 'Laps driven from now on also keep what the car is on, a kerb or the grass: from them the sides of the track are found.'
         : learnt.formed ? 'Six laps in a row told nothing new, so the sides count as found and laps no longer keep what the car is on.'
@@ -237,11 +237,28 @@ export class LineView {
     const nodes = [];
     for (const edges of greys) nodes.push(svg('polygon', { class: 'ground', points: points([...edges.left, ...edges.right.reverse()]) }));
     if (greys.length) nodes.push(svg('polyline', { class: 'ground', points: points(greys[0].middle) })); // never thinner than this: of a whole lap the grey would be a hair
-    else if (!whole) {
-      // What comes before and after, so that it is plain where the part shown belongs.
-      const rest = [];
-      for (let i = 0; i <= n; i += 2) rest.push(at(i));
-      nodes.push(svg('polyline', { class: 'rest', points: points(rest) }));
+    if (!whole) {
+      // The lines go on before and after the part the graphs show, fainter: other parts of the track are in the
+      // picture too, and a line that ended at the edge of the part shown looked as if it were lost. Only what is in
+      // the picture is drawn, a long lap has many places.
+      const far = Math.max(20 * px, 2);
+      const seen = ([x, y]) => x >= box[0] - far && x <= box[0] + box[2] + far && y >= box[1] - far && y <= box[1] + box[3] + far;
+      for (const { side, x, y } of this.ways) {
+        const most = x.length - 1; // a lap not laid upon the first may have another number of places
+        let run = [];
+        const cut = () => {
+          if (run.length > 1) nodes.push(svg('polyline', { class: `${side} beyond`, points: points(run) }));
+          run = [];
+        };
+        for (const [from, to] of [[0, Math.round((first / n) * most)], [Math.round((last / n) * most), most]]) {
+          for (let i = from; i <= to; i++) {
+            const p = turned(x[i], y[i]);
+            if (seen(p)) run.push(p);
+            else cut();
+          }
+          cut();
+        }
+      }
     }
     for (const { side, way } of parts) nodes.push(svg('polyline', { class: side, points: points(way) }));
     if (first === 0 || last === n) {

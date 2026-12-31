@@ -1,7 +1,7 @@
 'use strict';
 // Turns raw telemetry + session info into the small view objects widgets draw.
 const {
-  strengthOfField, iRatingDeltas, pctDiff, lapsToFinish, median, pitWindow, fuelPlan, pushToPassSeconds, FuelTracker, GapHistory, LapLog,
+  strengthOfField, iRatingDeltas, pctDiff, lapsToFinish, median, pitWindow, pitLaps, fuelPlan, pushToPassSeconds, FuelTracker, GapHistory, LapLog,
 } = require('./calc');
 const { brandOf } = require('./brands');
 const { Recharge } = require('./push');
@@ -1056,20 +1056,25 @@ class Engine {
         finish: finish !== null && finish >= 0 ? finish : null,
       };
     };
+    // With a stop to make: the laps to turn into the pits on, { first, last, stopNow }; { inPits } once the car is
+    // there. The first of them is the one from which a full tank lasts to the finish with the margin asked for,
+    // as the fuel to add counts it too.
     let pit = null;
-    const { me } = this.field();
-    const done = me && me.progress !== null ? Math.max(0, me.progress - 1) : 0;
-    if (s.avg && toGo !== null && tank && me && me.progress !== null && done + toGo > 0) {
-      const total = done + toGo;
-      const w = pitWindow({ toGo, lapsLeft: level / s.avg, tankLaps: tank / s.avg });
-      pit = { now: done / total, from: w ? (done + w.from) / total : null, to: w ? (done + w.to) / total : null };
+    const w = s.avg && toGo !== null && tank && t.LapDistPct >= 0 ? pitWindow({ toGo: toGo + reserve, lapsLeft: level / s.avg, tankLaps: tank / s.avg }) : null;
+    if (w && t.OnPitRoad) pit = { first: null, last: null, stopNow: false, inPits: true };
+    else if (w) {
+      // The way into the pits is where the lane was learnt to begin; at the line while it is not known.
+      const into = this.pits.entry ?? 1;
+      const ahead = into >= t.LapDistPct;
+      const laps = pitLaps({ window: w, toEntry: into - t.LapDistPct + (ahead ? 0 : 1), dry: level / (s.max || s.avg), lap: t.Lap + (ahead ? 0 : 1) });
+      pit = { first: laps.first, last: laps.last, stopNow: laps.now, inPits: false };
     }
     // What to do about it: stops, what to add, and whether saving a little would spare one.
     const lasts = s.avg ? { laps: level / s.avg, minutes: ((level / s.avg) * this.playerLap()) / 60 } : null;
     const plan = s.avg && toGo !== null ? { toGo, ...fuelPlan({ level, usage: s.avg, toGo, reserve, tank }) } : null;
     const live = t.IsReplayPlaying ? null : this.fuel.live(t.LapDistPct, level);
     return {
-      level, tank, pct: t.FuelLevelPct || 0, race: this.isRace, laps: s.laps, remembered: !!s.remembered, imperial: t.DisplayUnits === 0,
+      level, tank, pct: t.FuelLevelPct || 0, race: this.isRace, laps: s.laps, remembered: !!s.remembered, imperial: t.DisplayUnits === 0, toGo,
       avg: row(s.avg), max: row(s.max), min: row(s.min), pit, lasts, plan,
       // The lap being driven: what it will have used at its end if it goes on as clean laps did from here; how much
       // more than those it has used so far (`delta`), and than a lap that saves what there is to save (`over`).

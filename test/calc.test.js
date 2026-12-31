@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lapsToFinish, pitWindow, FuelTracker, GapHistory, iRatingDeltas, strengthOfField, pctDiff } = require('../src/main/calc');
+const { lapsToFinish, pitWindow, pitLaps, FuelTracker, GapHistory, iRatingDeltas, strengthOfField, pctDiff } = require('../src/main/calc');
 
 const near = (a, b, eps = 1e-3) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
@@ -35,9 +35,11 @@ test('fuel per lap ignores pit laps and refuelling', () => {
       f.update({ lap, fuel, pct: i / 100, onTrack: true, onPitRoad: pit && i === 50, caution: false });
     }
   };
-  drive(1); drive(2); drive(3); drive(4, { pit: true, refuel: 20 }); drive(5); drive(6);
+  drive(1); drive(2); drive(3); drive(4);
+  assert.equal(f.stats(5).laps, 2); // 2 and 3: lap 1 did not start at a line crossing, lap 4 is not over
+  drive(5, { pit: true, refuel: 20 }); drive(6); drive(7); drive(8);
   const s = f.stats(5);
-  assert.equal(s.laps, 3); // 2, 3, 5 (lap 1 did not start at a line crossing)
+  assert.equal(s.laps, 2); // 6 and 7: lap 5 went through the pits, and what was before them counts no more
   near(s.avg, 3, 0.01);
 });
 
@@ -45,6 +47,23 @@ test('pit window opens when one tank reaches the finish and closes when fuel run
   assert.equal(pitWindow({ toGo: 8, lapsLeft: 10, tankLaps: 30 }), null);
   assert.deepEqual(pitWindow({ toGo: 35, lapsLeft: 10, tankLaps: 30 }), { from: 5, to: 10 });
   assert.deepEqual(pitWindow({ toGo: 80, lapsLeft: 10, tankLaps: 30 }), { from: 10, to: 10 });
+});
+
+test('the laps to pit on are those that end by the pits while the window is open', () => {
+  // The window is open from 5 to 10 laps from here; the way into the pits is 0.4 of a lap ahead, on lap 12.
+  const laps = (o) => pitLaps({ window: { from: 5, to: 10 }, toEntry: 0.4, dry: 10, lap: 12, ...o });
+  // The fifth time by the pits after this one is the first that is late enough, the ninth the last the fuel reaches.
+  assert.deepEqual(laps({}), { first: 17, last: 21, now: false });
+  assert.deepEqual(laps({ dry: 9.39 }), { first: 17, last: 20, now: false }, 'the thirstiest lap decides when it is over');
+  // The window is open already: any lap will do, this one too.
+  assert.deepEqual(pitLaps({ window: { from: 0, to: 3.2 }, toEntry: 0.4, dry: 3.1, lap: 12 }), { first: 12, last: 14, now: false });
+  // A window too narrow to have the pits in it: the last lap the fuel lasts for.
+  assert.deepEqual(pitLaps({ window: { from: 2.5, to: 2.9 }, toEntry: 0.4, dry: 2.9, lap: 12 }), { first: 14, last: 14, now: false });
+  // Fuel for this lap and not for the next, or not even as far as the pits: there is no other lap.
+  assert.deepEqual(pitLaps({ window: { from: 1.3, to: 1.3 }, toEntry: 0.4, dry: 1.3, lap: 12 }), { first: 12, last: 12, now: true });
+  assert.deepEqual(pitLaps({ window: { from: 0.2, to: 0.2 }, toEntry: 0.4, dry: 0.2, lap: 12 }), { first: 12, last: 12, now: true });
+  // Just past the way in: the next one is a whole lap ahead and belongs to the lap after.
+  assert.deepEqual(pitLaps({ window: { from: 0, to: 2.5 }, toEntry: 0.98, dry: 2.5, lap: 13 }), { first: 13, last: 14, now: false });
 });
 
 test('gap is the time between two cars at the same place', () => {

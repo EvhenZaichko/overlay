@@ -38,7 +38,7 @@ test('every icon key has an icon', async () => {
 
 test('the icons of the makes come in several looks, each one readable on what is behind it', async () => {
   const { BRANDS, BRAND_COLORS, BRAND_NAMES, BRAND_STYLES, brandLook } = await import('../src/overlay/brands.js');
-  const { sanitize } = require('../src/main/widgets');
+  const { WIDGETS, sanitize } = require('../src/main/widgets');
   const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0.05);
   const contrast = (a, b) => Math.max(light(a), light(b)) / Math.min(light(a), light(b));
   assert.deepEqual(BRAND_STYLES, ['mono', 'color', 'badge', 'light', 'text']);
@@ -46,6 +46,13 @@ test('the icons of the makes come in several looks, each one readable on what is
     assert.equal(sanitize(id, {}).brandStyle, 'mono', 'as it was, until another look is chosen');
     for (const style of BRAND_STYLES) assert.equal(sanitize(id, { brandStyle: style }).brandStyle, style);
     assert.equal(sanitize(id, { brandStyle: 'rainbow' }).brandStyle, 'mono');
+    // The same for the look of the license and the iRating: the overlay knows every look that can be chosen.
+    const { RATING_STYLES } = await import('../src/overlay/widgets/rows.js');
+    assert.deepEqual(WIDGETS[id].options.find((o) => o.key === 'ratingStyle').choices.map(([value]) => value), RATING_STYLES);
+    assert.equal(sanitize(id, {}).ratingStyle, 'plate', 'as it was, until another look is chosen');
+    for (const style of RATING_STYLES) assert.equal(sanitize(id, { ratingStyle: style }).ratingStyle, style);
+    assert.equal(sanitize(id, { ratingStyle: 'neon' }).ratingStyle, 'plate');
+    assert.deepEqual(WIDGETS[id].size(sanitize(id, { ratingStyle: 'text' })), WIDGETS[id].size(sanitize(id, {})), 'no look takes another room');
   }
   for (const key of Object.keys(BRANDS)) {
     assert.ok(typeof BRANDS[key] === 'string' || BRAND_NAMES[key], `${key} has a name for the plates`);

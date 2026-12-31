@@ -29,6 +29,7 @@ export async function mount(root, id, { settings, size, edit = false, scale = se
   // The same signals on your row, whatever its colour.
   const onMine = (color) => (settings.colorMe ? standOut(color, settings.colorMe, 4) : '');
   root.style.setProperty('--me-gain', onMine(good || '#7bf06a'));
+  root.style.setProperty('--me-loss', onMine(bad || '#ff6b63'));
   root.style.setProperty('--me-best', onMine('#d65cf0'));
   root.style.setProperty('--font', settings.font ? `'${settings.font}'` : '');
   root.style.setProperty('--fade', settings.opacity ?? '');

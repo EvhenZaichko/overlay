@@ -77,6 +77,52 @@ test('the lap being driven is held against clean laps at the same place', () => 
   assert.equal(t.live(0.3, fuel), null, 'out of the car');
 });
 
+test('after the pits the mean, the most and the least begin anew', () => {
+  const t = new FuelTracker();
+  const frame = (lap, fuel, pct, onPitRoad = false) => t.update({ lap, fuel, pct, onTrack: true, onPitRoad, caution: false });
+  /** A lap that uses `perLap` litres, evenly; `pits`: [from, to] of the lap on pit road, where `add` litres come in. */
+  const round = (lap, fuel, perLap, { pits = null, add = 0 } = {}) => {
+    for (let i = 0; i <= 100; i++) {
+      const pct = i / 100;
+      const inPits = !!pits && pct >= pits[0] && pct <= pits[1];
+      frame(lap, fuel - perLap * pct + (pits && pct >= pits[0] + 0.02 ? add : 0), pct, inPits);
+    }
+    return fuel - perLap + add;
+  };
+  let fuel = 30;
+  for (const [lap, used] of [[1, 2.4], [2, 2.0], [3, 2.2], [4, 2.1]]) fuel = round(lap, fuel, used);
+  frame(5, fuel, 0); // over the line: lap 4 is measured
+  // The first lap began before the tracker saw the line, so three are measured.
+  assert.deepEqual([t.stats(5).laps, t.stats(5).max, t.stats(5).min].map((v) => +v.toFixed(2)), [3, 2.2, 2.0]);
+  near(t.stats(5).avg, 2.1);
+
+  // Lap 5 ends in the pits, where 20 litres come in; lap 6 begins there. Until the car is out, nothing changes.
+  fuel = round(5, fuel, 2.1, { pits: [0.9, 1], add: 20 });
+  for (let i = 0; i <= 8; i++) frame(6, fuel - 0.02 * i, i / 100, true);
+  assert.equal(t.stats(5).laps, 3, 'still in the pits');
+  frame(6, fuel - 0.2, 0.1);
+  // Out of them: what the car used before is only what is known of it, as from an earlier session.
+  assert.deepEqual(t.stats(5), { avg: t.stats(5).avg, max: null, min: null, laps: 0, remembered: true });
+  near(t.stats(5).avg, 2.1);
+  for (let i = 11; i <= 100; i++) frame(6, fuel - 2.6 * (i / 100), i / 100);
+  fuel -= 2.6;
+  frame(7, fuel, 0);
+  assert.equal(t.stats(5).laps, 0, 'the lap out of the pits was not driven whole on the track');
+  // Heavier with fuel it uses more: the laps after the stop alone tell that.
+  fuel = round(7, fuel, 2.5);
+  fuel = round(8, fuel, 2.7);
+  frame(9, fuel, 0);
+  assert.deepEqual([t.stats(5).laps, t.stats(5).max, t.stats(5).min, t.stats(5).remembered].map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)), [2, 2.7, 2.5, false]);
+  near(t.stats(5).avg, 2.6);
+
+  // A car that never was in the pits keeps all its laps; getting out of the car on the track changes nothing either.
+  const other = new FuelTracker();
+  driven(other, 6, 2);
+  other.update({ lap: 6, fuel: 10, pct: 0.5, onTrack: false, onPitRoad: false, caution: false });
+  other.update({ lap: 6, fuel: 10, pct: 0.5, onTrack: true, onPitRoad: false, caution: false });
+  assert.equal(other.stats(5).laps, 4);
+});
+
 test('stops to make, fuel to add, and what saving a little would spare', () => {
   const plan = (o) => fuelPlan({ usage: 2, reserve: 0.5, tank: 40, ...o });
   // 30 L for 10 laps at 2 L: 5 laps to spare.
@@ -127,6 +173,10 @@ test('the engine tells the plan, writes the usage down and knows it the next tim
     const last = first.views.at(-1);
     assert.ok(last.avg.usage > 0.5 && last.laps >= 2 && !last.remembered);
     assert.ok(last.plan && Number.isFinite(last.plan.margin) && last.plan.stops >= 0 && last.lasts.minutes > 0);
+    // The demo race is longer than a tank: a stop, on laps that are still to come, and the race as long as told.
+    assert.ok(last.toGo > 0 && Math.abs(last.toGo - last.plan.toGo) < 1e-9);
+    assert.ok(last.plan.stops >= 1 && last.pit.first >= first.engine.t.Lap && last.pit.last >= last.pit.first && last.pit.stopNow === false, JSON.stringify(last.pit));
+    assert.equal(first.views[0].toGo > 0, true, 'known before any lap is measured');
     assert.ok(first.views.some((v) => v.lap && v.lap.delta !== null && Math.abs(v.lap.delta) < 0.5 && Math.abs(v.lap.projected - v.avg.usage) < 0.6), 'this lap against the usual');
     const car = first.engine.carKey;
     const kept = new PitStore(dir).loadFuel('demo', car);
@@ -143,6 +193,32 @@ test('the engine tells the plan, writes the usage down and knows it the next tim
   }
 });
 
+test('the laps to pit on leave the margin asked for, and in the pits no lap is named', async () => {
+  // A tank of 50 L, 2.5 L a lap, 30 L in the car, 30.9 laps to go, half a lap of margin; lap 11 has just begun
+  // and the way into the pits is at the line.
+  const engine = (t) => Object.assign(Object.create(Engine.prototype, { isRace: { value: true } }), {
+    t: { FuelLevel: 30, FuelLevelPct: 0.6, LapDistPct: 0.05, Lap: 11, OnPitRoad: false, DisplayUnits: 1, IsReplayPlaying: false, ...t },
+    info: { tank: 50 }, pits: { entry: null },
+    fuel: { stats: () => ({ avg: 2.5, max: 2.5, min: 2.5, laps: 5, remembered: false }), live: () => null, laps: [] },
+    lapsToFinish: () => 30.9, playerLap: () => 90,
+  });
+  const d = engine().view_fuel({ average: 5, reserve: 0.5 });
+  assert.deepEqual([d.plan.stops, +d.plan.add.toFixed(1)], [1, 48.5]);
+  // After lap 21 a full tank would reach the finish, but with a twentieth of a lap in hand and no room for
+  // all of the 48.5 L: lap 22 is the first that keeps the margin, and the last the fuel lasts for.
+  assert.deepEqual(d.pit, { first: 22, last: 22, stopNow: false, inPits: false });
+  assert.deepEqual(engine({ FuelLevel: 34, FuelLevelPct: 0.68 }).view_fuel({ average: 5, reserve: 0.5 }).pit, { first: 22, last: 23, stopNow: false, inPits: false });
+  // With no margin asked for, lap 21 does.
+  assert.equal(engine().view_fuel({ average: 5, reserve: 0 }).pit.first, 21);
+  // Past the way in and on pit road: the stop is being made, and the overlay says so instead of naming the next lap.
+  const inPits = engine({ LapDistPct: 0.97, OnPitRoad: true }).view_fuel({ average: 5, reserve: 0.5 });
+  assert.deepEqual(inPits.pit, { first: null, last: null, stopNow: false, inPits: true });
+  const { planText } = await import('../src/overlay/widgets/fuel.js');
+  assert.deepEqual(planText(inPits, (v) => `${v.toFixed(1)} L`), ['1 STOP · ADD 48.5 L', 'IN THE PITS', 'when']);
+  // Past the way in but still on the track, it was missed: the next one is a lap away.
+  assert.equal(engine({ LapDistPct: 0.97 }).view_fuel({ average: 5, reserve: 0.5 }).pit.inPits, false);
+});
+
 test('the overlay says it in a few words, in litres or gallons', async () => {
   const { planText } = await import('../src/overlay/widgets/fuel.js');
   const vol = (v) => `${v.toFixed(1)} L`;
@@ -150,11 +226,21 @@ test('the overlay says it in a few words, in litres or gallons', async () => {
   assert.deepEqual(planText({ lasts: null, plan: null }, vol), ['NO LAP MEASURED YET', '', '']);
   assert.deepEqual(planText({ lasts, plan: null }, vol), ['FUEL FOR 12.3 LAPS', '23 MIN', '']);
   assert.deepEqual(planText({ lasts: { laps: 1, minutes: 2 }, plan: null }, vol), ['FUEL FOR 1.0 LAP', '2 MIN', '']);
+  // Out of a race the fuel there is stands below, so here it is a full tank: 45 L at 2.5 a lap, laps of 1.83 min.
+  assert.deepEqual(planText({ lasts, plan: null, tank: 45, avg: { usage: 2.5 } }, vol), ['FULL TANK 18.0 LAPS', '33 MIN', '']);
+  assert.deepEqual(planText({ lasts, plan: null, tank: 0, avg: { usage: 2.5 } }, vol), ['FUEL FOR 12.3 LAPS', '23 MIN', ''], 'the size of the tank is not known');
   const plan = (p) => planText({ lasts, plan: { save: null, ...p } }, vol);
   assert.deepEqual(plan({ stops: 0, tight: false, margin: 2.31, add: 0 }), ['NO STOP NEEDED', '+2.3 LAPS', 'good']);
   assert.deepEqual(plan({ stops: 0, tight: true, margin: 0.2, add: 0 }), ['NO STOP, BUT TIGHT', '+0.2 LAPS', 'warn']);
   assert.deepEqual(plan({ stops: 1, tight: false, margin: -5.04, add: 11 }), ['1 STOP · ADD 11.0 L', '−5.0 LAPS', 'short']);
   assert.deepEqual(plan({ stops: 3, tight: false, margin: -40, add: null }), ['3 STOPS · FILL UP', '−40.0 LAPS', 'short']);
+  // With a stop to make and the laps known that pass the pits in time: on which of them to turn in.
+  const when = (pit, p = {}) => planText({ lasts, plan: { save: null, stops: 1, tight: false, margin: -5.04, add: 11, ...p }, pit: { stopNow: false, ...pit } }, vol);
+  assert.deepEqual(when({ first: 12, last: 14 }), ['1 STOP · ADD 11.0 L', 'PIT LAP 12–14', 'when']);
+  assert.deepEqual(when({ first: 14, last: 14 }), ['1 STOP · ADD 11.0 L', 'PIT LAP 14', 'when']);
+  assert.deepEqual(when({ first: 9, last: 9 }, { stops: 2, add: null }), ['2 STOPS · FILL UP', 'PIT LAP 9', 'when']);
+  assert.deepEqual(when({ first: 12, last: 12, stopNow: true }), ['PIT THIS LAP', 'ADD 11.0 L', 'now'], 'no lap after this one: nothing else is said');
+  assert.deepEqual(planText({ lasts, plan: { save: null, stops: 1, tight: false, margin: -5.04, add: 11 }, pit: null }, vol), ['1 STOP · ADD 11.0 L', '−5.0 LAPS', 'short'], 'where in the lap the car is is not known');
 
   assert.deepEqual(sanitize('fuel', {}), { ...sanitize('fuel', {}), units: 'auto', showPlan: true, showLive: true });
   assert.deepEqual([WIDGETS.fuel.size(sanitize('fuel', {})), WIDGETS.fuel.size(sanitize('fuel', { showPlan: false, showLive: false, showLog: false }))], [{ w: 446, h: 218 }, { w: 300, h: 174 }]);

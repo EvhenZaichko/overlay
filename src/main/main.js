@@ -257,7 +257,7 @@ function icon() {
       const u = x + (y - 16) * 0.35;
       const bar = [[4, 12], [13, 6], [22, 2]].findIndex(([x0, top]) => u >= x0 && u < x0 + 6 && y >= top && y < 29);
       if (bar < 0) continue;
-      px.set(bar === 2 ? [0x1f, 0x14, 0xe0, 255] : [0xf5, 0xf5, 0xf5, 255], (y * n + x) * 4); // BGRA
+      px.set(bar === 2 ? [0xb8, 0xd3, 0x20, 255] : [0xf5, 0xf5, 0xf5, 255], (y * n + x) * 4); // BGRA: the window's accent
     }
   }
   return nativeImage.createFromBitmap(px, { width: n, height: n });

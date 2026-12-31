@@ -265,7 +265,7 @@ test('the ground under the lines is what the laps of a track have covered, a car
 });
 
 test('the sides of a track are found from what the laps were on', async () => {
-  const { roadWith, roadOn } = await load;
+  const { roadWith, roadOn, widthOf } = await load;
   // The oval is 12 m wide: its sides are 6 m from the middle. Rumble strips lie along both sides of the first bend,
   // and along the inside of the second; beyond a side without one there is grass.
   const bend = (at, from, to) => within((Math.min(at - from, to - at) + 0.02) / 0.02, 0, 1); // 1 in it, 0 well out of it
@@ -295,7 +295,9 @@ test('the sides of a track are found from what the laps were on', async () => {
   const n = one.x.length;
   const place = (at) => Math.round(at * (n - 1));
   assert.ok(Math.abs(one.left[place(0.43)] - 0.8) < 1e-6 && Number.isNaN(one.left[place(0.2)]) && one.right.every(Number.isNaN));
-  assert.equal(roadOn(c, one), null, 'how wide the track is cannot be told from one side');
+  // How wide the track is cannot be told from one side: it is drawn as wide as cars were seen on it, here one car.
+  assert.deepEqual(widthOf(one), { width: widthOf(one).width, sure: false });
+  assert.ok(Math.abs(roadOn(c, one).width - 1.8) < 1e-6 && roadOn(c, one).sure === false);
   assert.equal(roadWith(null, c), null, 'a lap that left the track cannot be the first');
   assert.equal(roadWith(one, { x: a.x, y: a.y }), null, 'a lap that kept nothing of the ground tells nothing');
 
@@ -312,7 +314,7 @@ test('the sides of a track are found from what the laps were on', async () => {
   // 6 m from the middle: in the bends where they were found, and straight on in between, though the first lap came
   // off the kerb there and went down the middle of the road.
   const road = roadOn(c, three);
-  assert.ok(road.width > 11.5 && road.width < 13.2, `${road.width} m wide`);
+  assert.ok(road.sure && road.width > 11.5 && road.width < 13.2, `${road.width} m wide`);
   assert.ok(road.known > 0.25 && road.known < 0.5, `${road.known} of the lap`);
   let worst = 0;
   for (let i = 20; i < n - 20; i++) {
@@ -337,6 +339,22 @@ test('the sides of a track are found from what the laps were on', async () => {
   assert.equal(roadWith(known, c).quiet, 7, 'nor does a lap that was off where one was before');
   const more = roadWith(known, driven((at) => -5.5 * bend(at, 0.15, 0.2))); // off to the right on the first straight
   assert.ok(more.gain === 0 && more.quiet === 7, 'the grass alone is no kerb, and tells only where the road was left');
+
+  // Laps down the middle of the road touch no kerb: however many of them tell nothing new, no track is found,
+  // and they go on keeping what the car is on.
+  let blank = null;
+  for (let k = 0; k < 9; k++) blank = roadWith(blank, driven(() => 0));
+  assert.deepEqual([blank.laps, blank.quiet, blank.formed, widthOf(blank), roadOn(c, blank)], [9, 8, false, null, null]);
+  // The first kerb after that is something to hang a track on, though only one side of it.
+  const begun = roadWith(blank, a);
+  assert.ok(begun.gain > 100 && begun.quiet === 0 && widthOf(begun).sure === false && roadOn(c, begun));
+  // Kerbs on either side, but never both near one place: six quiet laps do end it then, the track being drawn as
+  // wide as it was seen to be at the least.
+  const apart = (at) => 5.5 * first(at) - 7.5 * bend(at, 0.6, 0.62); // the inside of the first bend, the grass on the back straight
+  let sided = null;
+  for (let k = 0; k < 8; k++) sided = roadWith(sided, driven(k ? apart : inside));
+  assert.ok(sided.formed && sided.left.some((v) => !Number.isNaN(v)) && sided.right.some((v) => !Number.isNaN(v)));
+  assert.ok(widthOf(sided).sure === false && widthOf(sided).width > 7 && roadOn(c, sided).sure === false, JSON.stringify(widthOf(sided)));
 });
 
 test('the words of the sim for the rubber on the track are given in per cent', async () => {

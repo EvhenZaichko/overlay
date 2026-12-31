@@ -45,6 +45,7 @@ export class Telemetry {
     this.ways = { track: null, of: new Map() }; // the ways of the laps of one track, as they were read: id -> { x, y }, null of a lap without
     this.paved = { key: '', ground: null }; // the ground worked out last
     this.roads = new Map(); // track id -> what is known of its sides, as it was read last
+    this.paving = 0; // counts the times pave() began: only the latest may draw
     this.sort = localStorage.getItem(SORT) === 'fast' ? 'fast' : 'new';
     this.work = Promise.resolve(); // deleting and bringing back, one after the other
     this.shown = false;
@@ -396,7 +397,10 @@ export class Telemetry {
     const base = [a, b].find(shaped); // the lap the lines are drawn upon
     if (!base) return;
     const track = base.track.id;
-    const still = () => this.laps.a === a && this.laps.b === b; // no other laps are looked at by now
+    // Whether this is still what is wanted: no other laps are looked at by now, and the list has not changed
+    // meanwhile either. An earlier pave() that woke up late would draw the ground of a list that is no more.
+    const turn = ++this.paving;
+    const still = () => turn === this.paving && this.laps.a === a && this.laps.b === b;
     // A lap through the pits was not on the track all the way, and the fastest of the others in a session does not know its way.
     const others = this.list.filter((lap) => lap.track.id === track && lap.id !== base.id && !lap.pit && (!lap.driver || lap.imported)).slice(0, PAVED);
     const key = [base.id, ...others.map((lap) => lap.id)].join('\n');

@@ -532,23 +532,24 @@ export function roadWith(road, lap) {
     if (painted[i]) tell(i, by, wheels === 1 ? 1 : wheels === 2 ? -1 : 0);
   }
   const quiet = !road ? 0 : gain <= fewNew(n) ? road.quiet + 1 : 0;
-  return { ...next, laps: next.laps + 1, quiet, formed: quiet >= QUIET, gain };
+  // Laps that tell nothing new end the search only once there is a track to show for it: on kerbs that no wheel
+  // ever touched nothing is found, however many laps say so.
+  return { ...next, laps: next.laps + 1, quiet, formed: quiet >= QUIET && widthOf(next) !== null, gain };
 }
 
 /**
- * A road as it lies under lap `base`: { edges, left, right, width, known } — the sides of the track as places,
- * { left: { x, y }, right }, and as metres to the left of the base; how wide the track is; and of what part of the
- * lap a side was found. Where a car found a side, it is there. How wide the track is tell the places where both
- * sides were found within a few metres of each other, and with that every side found tells where the other one is.
- * In between the track is drawn on from one such place to the next: a guess, but never narrower than what was
- * driven. Null when the road does not lie upon the lap, or does not know yet how wide the track is.
+ * How wide a road takes its track to be: { width, sure }, null while no side of it is found and there is nothing
+ * to hang a track on. `sure`: at three places at least both sides were found within a few metres of each other,
+ * and the middle one of those tells. Else it is only as wide as cars were seen to be apart on it, which is the
+ * least it can be.
  */
-export function roadOn(base, road) {
-  if (!base || !base.x || !road) return null;
+export function widthOf(road) {
   const m = road.x.length;
   const has = (values, i) => i >= 0 && i < m && !Number.isNaN(values[i]);
   const widths = [];
+  let sides = 0;
   for (let i = 0; i < m; i++) {
+    sides += (has(road.left, i) ? 1 : 0) + (has(road.right, i) ? 1 : 0);
     if (!has(road.left, i)) continue;
     for (let d = 0, found = false; d <= ACROSS && !found; d++) {
       for (const j of d ? [i - d, i + d] : [i]) {
@@ -558,9 +559,27 @@ export function roadOn(base, road) {
       }
     }
   }
-  if (widths.length < WIDTHS) return null;
-  const driven = Float32Array.from(road.hi, (v, i) => v - road.lo[i] + 2 * HALF_CAR).sort();
-  const width = Math.max(widths.sort((p, q) => p - q)[widths.length >> 1], driven[Math.floor(m * 0.98)]); // cars were side by side on it
+  if (!sides) return null;
+  const driven = Float32Array.from(road.hi, (v, i) => v - road.lo[i] + 2 * HALF_CAR).sort()[Math.floor(m * 0.98)]; // cars were side by side on it
+  const sure = widths.length >= WIDTHS;
+  return { width: sure ? Math.max(widths.sort((p, q) => p - q)[widths.length >> 1], driven) : driven, sure };
+}
+
+/**
+ * A road as it lies under lap `base`: { edges, left, right, width, sure, known } — the sides of the track as
+ * places, { left: { x, y }, right }, and as metres to the left of the base; how wide the track is, and whether
+ * that was found or is only the least it can be, see widthOf(); and of what part of the lap a side was found.
+ * Where a car found a side, it is there, and with the width every side found tells where the other one is. In
+ * between the track is drawn on from one such place to the next: a guess, but never narrower than what was driven.
+ * Null when the road does not lie upon the lap, or no side of the track is found yet.
+ */
+export function roadOn(base, road) {
+  if (!base || !base.x || !road) return null;
+  const m = road.x.length;
+  const has = (values, i) => i >= 0 && i < m && !Number.isNaN(values[i]);
+  const wide = widthOf(road);
+  if (!wide) return null;
+  const { width, sure } = wide;
 
   // The middle of the track, in metres to the left of the road's way: known where a side is, straight on in between.
   const middle = new Float64Array(m).fill(NaN);
@@ -613,5 +632,5 @@ export function roadOn(base, road) {
   const [left, right] = [placed(toLeft, n), placed(toRight, n)];
   const edges = alongside(line, left, right);
   for (let i = 0; i < n; i++) [left[i], right[i]] = [left[i] + line.beside[i], right[i] + line.beside[i]];
-  return { edges, left, right, width, known: known / m };
+  return { edges, left, right, width, sure, known: known / m };
 }

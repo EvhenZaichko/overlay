@@ -37,7 +37,7 @@ test('demo race fills every widget', () => {
   const fuel = engine.view('fuel', { average: 5, reserve: 0.5 });
   assert.ok(Math.abs(fuel.avg.usage - 2.86) < 0.1, `avg ${fuel.avg.usage}`);
   assert.ok(fuel.avg.refuel > 0 && fuel.avg.finish === null, 'one tank is not enough in the demo');
-  assert.ok(fuel.pit.now < fuel.pit.to && fuel.pit.from <= fuel.pit.to);
+  assert.ok(fuel.pit.first >= engine.t.Lap && fuel.pit.last >= fuel.pit.first && fuel.plan.margin < 0 && fuel.toGo > 0, 'the laps to pit on are still to come');
   assert.ok(fuel.log.length > 0);
 
   for (const [name, opt] of [['radar', { range: 30 }], ['inputs'], ['strip', { reference: 'best', span: '1' }], ['dash'], ['combo', {}], ['flags']]) {

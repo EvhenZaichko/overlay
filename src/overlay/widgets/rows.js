@@ -1,4 +1,4 @@
-import { el, svg, text, kilo, safety, driverName } from '../dom.js';
+import { el, svg, text, kilo, safety, driverName, standOut } from '../dom.js';
 import { BRANDS, brandLook } from '../brands.js';
 import { drawPush } from './push.js';
 
@@ -6,6 +6,12 @@ const LICENSE = { // [bright, dark]
   R: ['#dc2626', '#7f1d1d'], D: ['#ea7317', '#8a4310'], C: ['#d9a90c', '#7d620b'],
   B: ['#5ea210', '#35591a'], A: ['#2563eb', '#1e3f97'], P: ['#4a4a4f', '#1d1d20'], W: ['#4a4a4f', '#1d1d20'],
 };
+
+/**
+ * How the license and the iRating are drawn: a white plate for the iRating, as it always was; a dark one; a frame;
+ * bare digits; one plate for both in the colour of the license; no plate at all, the colour on the letter alone.
+ */
+export const RATING_STYLES = ['plate', 'dark', 'outline', 'plain', 'license', 'text'];
 
 /** 0:23 */
 const timer = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -46,12 +52,14 @@ export function driverRow(s, withGap = false) {
   if (s.showTires) row.append(tire);
   const sr = el('span');
   const letter = el('b');
-  const lic = el('div', 'lic', [sr, letter]);
+  const look = `r-${RATING_STYLES.includes(s.ratingStyle) ? s.ratingStyle : 'plate'}`;
+  const lic = el('div', `lic ${look}`, [sr, letter]);
+  let shownLic = '';
   if (s.showLic) row.append(lic);
   const rating = el('span');
   const change = el('span');
   const arrow = el('i', '', [el('span', 'chev'), change]);
-  const ir = el('div', `ir ${s.showDelta ? 'with-delta' : ''}`, s.showDelta ? [rating, arrow] : [rating]);
+  const ir = el('div', `ir ${look} ${s.showDelta ? 'with-delta' : ''}`, s.showDelta ? [rating, arrow] : [rating]);
   if (s.showIR) row.append(ir);
   const gap = el('div', 'c-gap');
   if (withGap) row.append(gap);
@@ -95,8 +103,16 @@ export function driverRow(s, withGap = false) {
         text(tire, car.tire ? car.tire[0].toUpperCase() : '');
       }
       const [bright, dark] = LICENSE[car.lic] || LICENSE.P;
-      lic.style.setProperty('--lic', bright);
-      lic.style.setProperty('--lic-dark', dark);
+      for (const node of [lic, ir]) { // one look has the iRating in the colour of the license too
+        node.style.setProperty('--lic', bright);
+        node.style.setProperty('--lic-dark', dark);
+      }
+      // Without a plate the letter itself carries the colour, and has to be readable on a row of any colour,
+      // your own too: a yellow C on a light row is not.
+      if (look === 'r-text' && `${car.lic} ${ground}` !== shownLic) {
+        shownLic = `${car.lic} ${ground}`;
+        lic.style.setProperty('--lic-ink', standOut(bright, ground || (/\bme\b/.test(cls) ? '#81d8d0' : '#08080a'), 4.5));
+      }
       text(sr, safety(car.sr));
       text(letter, car.lic);
       text(rating, kilo(car.iRating));

@@ -98,6 +98,7 @@ class FuelTracker {
     this.start = null;
     this.prev = null;
     this.dirty = true;
+    this.inPits = false; // on pit road the last time it was looked at
     this.now = null; // fuel used up to each part of the lap being driven
     this.shapes = []; // the same of the last clean laps
     this.usual = null; // and their mean
@@ -109,8 +110,16 @@ class FuelTracker {
       this.start = null;
       this.prev = null;
       this.now = null;
+      this.inPits = false;
       return;
     }
+    // Out of the pits it is another car: another load of fuel, maybe other tires. The laps before do not tell what
+    // it uses now, so they count no more. Their mean stays as what is known, until a lap is measured again.
+    if (this.inPits && !onPitRoad && this.laps.length) {
+      this.known = { usage: this.stats(5).avg, laps: this.laps.length };
+      this.laps = [];
+    }
+    this.inPits = !!onPitRoad;
     if (this.lap !== null && lap !== this.lap) {
       const used = this.start - fuel;
       if (lap === this.lap + 1 && this.start !== null && !this.dirty && used > 0.05) {
@@ -155,7 +164,7 @@ class FuelTracker {
     return { used, usual: this.usual[k] + (this.usual[k + 1] - this.usual[k]) * (at - k), lap: this.usual[PARTS] };
   }
 
-  /** `remembered`: no lap measured yet, the usage is that of an earlier session. */
+  /** `remembered`: no lap measured yet, or none since the pits: the usage is that of an earlier session, or of the laps before the stop. */
   stats(count) {
     const recent = this.laps.slice(-count);
     if (!recent.length) return { avg: this.known ? this.known.usage : null, max: null, min: null, laps: 0, remembered: !!this.known };
@@ -195,6 +204,19 @@ const SAVING = 0.88; // of the usual: less fuel than that a lap is not to be had
 function pitWindow({ toGo, lapsLeft, tankLaps }) {
   if (toGo <= lapsLeft) return null;
   return { from: Math.min(lapsLeft, Math.max(0, toGo - tankLaps)), to: lapsLeft };
+}
+
+/**
+ * The same as a driver counts it, who can only stop where the lap brings him by the pits: { first, last, now }, the
+ * laps to turn into the pits on. `window`: what pitWindow() gives; `toEntry`: laps from here to the next way into
+ * the pits, 0 to 1; `lap`: the number of the lap that way in belongs to; `dry`: laps the fuel lasts when each takes
+ * as much as the thirstiest did, for the last lap is no place for a mean. `first`: before it one more stop would
+ * not be the last; never after `last`. `now`: there is no lap after this one, or the fuel does not even reach the pits.
+ */
+function pitLaps({ window, toEntry, dry, lap }) {
+  const reach = Math.floor(dry - toEntry + 1e-9); // ways into the pits the car still gets to, after the next one
+  if (reach <= 0) return { first: lap, last: lap, now: true };
+  return { first: lap + Math.min(reach, Math.max(0, Math.ceil(window.from - toEntry - 1e-9))), last: lap + reach, now: false };
 }
 
 /**
@@ -367,5 +389,5 @@ class LapLog {
 module.exports = {
   LapLog,
   pushToPassSeconds,
-  strengthOfField, iRatingDeltas, pctDiff, lapsToFinish, median, pitWindow, fuelPlan, FuelTracker, GapHistory,
+  strengthOfField, iRatingDeltas, pctDiff, lapsToFinish, median, pitWindow, pitLaps, fuelPlan, FuelTracker, GapHistory,
 };

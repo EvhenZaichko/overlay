@@ -1,6 +1,6 @@
 .widget {
   /* mount.js sets these from the overlay's colour options; every other shade is mixed from them. */
-  --bg: #08080a; --ink: #ffffff; --me: #81d8d0; --me-ink: #121212; --shade: rgba(0, 0, 0, .7); --me-shade: rgba(0, 0, 0, .7); --me-best: #8e1aab; --me-gain: #0d6a20; --glow-a: 75%; --me-glow-a: 35%;
+  --bg: #08080a; --ink: #ffffff; --me: #81d8d0; --me-ink: #121212; --shade: rgba(0, 0, 0, .7); --me-shade: rgba(0, 0, 0, .7); --me-best: #8e1aab; --me-gain: #0d6a20; --me-loss: #a11218; --glow-a: 75%; --me-glow-a: 35%;
   --go: #12e02e; --stop: #ff2a2a; --best: #d65cf0; --gold: #ffb52e; --accent: #81d8d0; --gain: #7bf06a; --loss: #ff6b63; --lapping: #ff5a52; --lapped: #62a8ff;
   --a: calc(var(--bg-a, .9) * 100%);
   --solid: color-mix(in srgb, var(--bg) 80%, #000);
@@ -68,6 +68,12 @@
 .widget .ir { width: 48px; margin-right: 8px; padding: 4px 0; border-radius: 2px; background: #fff; color: #111; text-align: center; font-size: 12px; text-shadow: none; }
 .widget .ir.with-delta { width: 88px; }
 .widget .ir i { margin-left: 5px; } .widget .ir .up { color: #2e9e3f; } .widget .ir .down { color: #b3181f; }
+/* The other looks of the two, as chosen. Without the white plate the digits are those of the row, and the change is in the colours of the row. */
+.widget .ir:not(.r-plate, .r-license) { background: none; color: inherit; text-shadow: inherit; } .widget .ir:not(.r-plate, .r-license) .up { color: var(--gain); } .widget .ir:not(.r-plate, .r-license) .down { color: var(--loss); } .widget .row.me .ir:not(.r-plate, .r-license) .up { color: var(--me-gain); } .widget .row.me .ir:not(.r-plate, .r-license) .down { color: var(--me-loss); }
+.widget .ir.r-dark { background: color-mix(in srgb, currentColor 13%, transparent); } .widget .ir.r-outline { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); } .widget .ir.r-plain, .widget .ir.r-text { padding-right: 2px; text-align: right; }
+.widget .ir.r-license { background: color-mix(in srgb, var(--lic-dark) 55%, #000); color: #fff; box-shadow: inset 0 -2px 0 var(--lic); } .widget .ir.r-license .up { color: #7bf06a; } .widget .ir.r-license .down { color: #ff8078; }
+.widget .lic.r-license:has(+ .ir) { margin-right: 0; border-radius: 2px 0 0 2px; } .widget .lic.r-license + .ir { border-radius: 0 2px 2px 0; } /* joined only when there is an iRating to join */
+.widget .lic.r-text { background: none; color: inherit; text-shadow: inherit; } .widget .lic.r-text b { background: none; color: var(--lic-ink, var(--lic)); } /* --lic-ink: the colour of the license, made to stand out on this row */
 .widget .chev { display: inline-block; width: 6px; height: 6px; margin: 0 3px 2px 1px; border: solid currentColor; border-width: 2px 0 0 2px; transform: rotate(45deg) translate(1px, 1px); }
 .widget .down .chev { transform: rotate(225deg) translate(1px, 1px); }
 
@@ -129,25 +135,25 @@
 /* ---- fuel ---- */
 .w-fuel { display: flex; align-items: flex-start; font-size: 13px; }
 .w-fuel .main { width: 300px; height: 100%; border-top: 3px solid #d5000d; border-radius: var(--r); overflow: hidden; background: var(--panel); box-shadow: 1px 0 3px rgba(0, 0, 0, .5); }
-.w-fuel h2 { margin: 0; height: 26px; line-height: 26px; text-align: center; font-size: 11px; font-weight: 600; }
+.w-fuel h2 { display: flex; justify-content: space-between; margin: 0; height: 26px; padding: 0 7px; line-height: 26px; font-size: 11px; font-weight: 600; white-space: nowrap; } .w-fuel h2 span { font-size: 10px; color: var(--dim); } .w-fuel h2:has(span:empty) { justify-content: center; }
 .w-fuel .bar { height: 13px; margin: 0 5px; border: 1px solid var(--edge); background: var(--solid); }
 .w-fuel .bar i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
 .w-fuel .bar.low i { background: var(--stop); }
 .w-fuel .scale { display: flex; justify-content: space-between; align-items: center; height: 20px; padding: 0 6px; font-size: 10px; }
 .w-fuel .scale b { font-size: 13px; font-weight: 700; }
-.w-fuel .grid { display: grid; grid-template-columns: 38px repeat(4, 1fr); height: 20px; align-items: center; padding-left: 5px; }
+.w-fuel .grid { display: grid; grid-template-columns: 36px 1.1fr .92fr 1fr 1fr; height: 20px; align-items: center; padding-left: 5px; white-space: nowrap; } /* the usage may have a ~ before it, and laps is a short word */
 .w-fuel .grid.titles { font-size: 10px; height: 22px; } .w-fuel .grid span:first-child { font-size: 10px; }
 .w-fuel .grid.max { background: linear-gradient(90deg, transparent 38px, var(--edge) 38px); }
 .w-fuel .grid .short { color: var(--gold); } .w-fuel .grid .enough { color: var(--gain); }
+.w-fuel .grid b, .w-fuel .log b { font-weight: inherit; } .w-fuel .grid small, .w-fuel .log small { margin-left: 2px; font-size: 9px; font-weight: 600; color: var(--dim); }
 .w-fuel .plan, .w-fuel .live { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; white-space: nowrap; }
 .w-fuel .plan { margin: 0 5px; padding: 0 6px; border-left: 3px solid var(--edge); background: var(--side); } .w-fuel .plan b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 700; } .w-fuel .plan span { font-size: 11px; font-weight: 600; }
-.w-fuel .plan.good { border-left-color: #2f9437; } .w-fuel .plan.good span { color: var(--gain); } .w-fuel .plan.warn { border-left-color: var(--gold); } .w-fuel .plan.warn b, .w-fuel .plan.warn span { color: var(--gold); } .w-fuel .plan.short { border-left-color: #d5000d; } .w-fuel .plan.short span { color: var(--loss); }
+.w-fuel .plan.good { border-left-color: #2f9437; } .w-fuel .plan.good span { color: var(--gain); } .w-fuel .plan.warn { border-left-color: var(--gold); } .w-fuel .plan.warn b, .w-fuel .plan.warn span { color: var(--gold); } .w-fuel .plan.short { border-left-color: #d5000d; } .w-fuel .plan.short span { color: var(--loss); } .w-fuel .plan.when { border-left-color: #d5000d; } .w-fuel .plan.when span { font-size: 12px; font-weight: 700; }
+.w-fuel .plan.now { border-left-color: #fff; background: #d5000d; color: #fff; text-shadow: none; } .w-fuel .plan.now span { font-size: 12px; font-weight: 700; }
 .w-fuel .live small { width: 54px; font-size: 10px; } .w-fuel .live b { font-size: 13px; font-weight: 700; } .w-fuel .live i { font-size: 11px; font-weight: 600; } .w-fuel .live i.less { color: var(--gain); } .w-fuel .live i.more { color: var(--loss); }
 .w-fuel .live span { margin-left: auto; font-size: 10px; font-weight: 700; } .w-fuel .live span.on { padding: 2px 6px; border-radius: 2px; background: #e0b81c; color: #17140a; text-shadow: none; } .w-fuel .live.none b, .w-fuel .live.none small { color: var(--dim); }
-.w-fuel .pit { display: flex; align-items: center; height: 24px; padding-left: 5px; font-size: 10px; }
-.w-fuel .pit span { width: 38px; } .w-fuel .cells { display: flex; gap: 2px; }
-.w-fuel .cells i { width: 4px; height: 12px; border-radius: 1px; background: var(--edge); }
-.w-fuel .cells .window { background: #2f9437; } .w-fuel .cells .now { background: #e0b81c; box-shadow: 0 0 4px #e0b81c; }
+.w-fuel .lasts { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px; white-space: nowrap; } .w-fuel .lasts small { flex: none; font-size: 10px; } .w-fuel .lasts b { font-size: 13px; font-weight: 700; } .w-fuel .lasts b { flex: none; } .w-fuel .lasts i { min-width: 0; overflow: hidden; font-size: 11px; font-weight: 600; color: var(--dim); }
+.w-fuel .lasts span { flex: none; margin-left: auto; font-size: 11px; font-weight: 600; } .w-fuel .lasts .spare { color: var(--gain); } .w-fuel .lasts .short { color: var(--loss); } .w-fuel .lasts .tight { color: var(--gold); }
 .w-fuel .log { width: 146px; height: calc(100% - 26px); margin-top: 26px; padding: 6px 0; border-radius: 0 var(--r) var(--r) 0; background: var(--side); }
 .w-fuel .log div { display: grid; grid-template-columns: 42px 1fr 1fr; height: 22px; align-items: center; text-align: center; }
 .w-fuel .log .titles { font-size: 10px; height: 24px; }
